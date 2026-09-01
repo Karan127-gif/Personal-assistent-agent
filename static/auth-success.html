@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<html>
+<head><title>Logging in...</title></head>
+<body style="background:#0A0A0F; color:#E7EDEF; font-family:sans-serif; display:flex; align-items:center; justify-content:center; height:100vh;">
+<div>Login ho raha hai...</div>
+<script>
+  const params = new URLSearchParams(window.location.search);
+  const token = params.get('token');
+  if (token) {
+    localStorage.setItem('assistant_token', token);
+    window.location.href = '/';
+  } else {
+    window.location.href = '/static/login.html';
+  }
+</script>
+</body>
+</html>

@@ -1,0 +1,340 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Your Assistant</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0A0A0F; --panel: #141420; --panel-hover: #1B1B2A;
+    --border: #2A2A3A; --text: #E7EDEF; --muted: #7C8A8E;
+    --amber: #FF9500; --amber-light: #FFB800; --green: #4ECD8B; --blue: #4A9EFF;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: var(--bg); color: var(--text); font-family: 'Inter', sans-serif; display: flex; height: 100vh; overflow: hidden; }
+  body::before {
+    content: ''; position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+    background: radial-gradient(600px circle at var(--mx, 50%) var(--my, 50%), rgba(255,149,0,0.05), transparent 40%);
+    pointer-events: none; z-index: 1; transition: background 0.15s ease;
+  }
+  .sidebar { width: 220px; background: var(--panel); border-right: 1px solid var(--border); padding: 24px 16px; display: flex; flex-direction: column; position: relative; z-index: 2; }
+  .brand { font-family: 'Space Grotesk', sans-serif; font-size: 17px; font-weight: 700; display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+  .streak { font-family: 'JetBrains Mono', monospace; font-size: 11px; color: var(--amber-light); margin-bottom: 6px; }
+  .pulse-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--green); animation: pulse 1.5s infinite; transform-origin: center; }
+  @keyframes pulse { 0% { transform: scale(1); opacity: 1; } 50% { transform: scale(1.3); opacity: 0.6; } 100% { transform: scale(1); opacity: 1; } }
+  .nav-item { padding: 10px 12px; border-radius: 8px; color: var(--muted); cursor: pointer; font-size: 14px; font-weight: 500; margin-bottom: 4px; display: flex; align-items: center; justify-content: space-between; border-left: 2px solid transparent; transition: transform 0.15s ease, color 0.15s ease, background 0.15s ease, border-color 0.15s ease; }
+  .nav-item:hover { background: var(--panel-hover); color: var(--text); transform: translateX(3px); }
+  .nav-item.active { background: var(--panel-hover); color: var(--amber-light); border-left-color: var(--amber); }
+  .nav-badge { background: var(--amber); color: #0A0A0F; font-size: 10px; font-weight: 700; padding: 1px 6px; border-radius: 10px; font-family: 'JetBrains Mono', monospace; }
+  .logout-btn { margin-top: auto; font-size: 12px; color: var(--muted); cursor: pointer; padding: 8px 12px; }
+  .logout-btn:hover { color: var(--text); }
+  .main { flex: 1; display: flex; flex-direction: column; position: relative; z-index: 2; }
+  .topbar { padding: 16px 24px; border-bottom: 1px solid var(--border); font-family: 'JetBrains Mono', monospace; font-size: 12px; display: flex; align-items: center; gap: 8px; transition: color 0.3s ease; }
+  .topbar.listening { color: var(--green); } .topbar.thinking { color: var(--amber-light); } .topbar.speaking { color: var(--blue); }
+  .typing-dots { display: none; gap: 3px; align-items: center; } .typing-dots.show { display: flex; }
+  .typing-dots span { width: 4px; height: 4px; border-radius: 50%; background: var(--amber-light); animation: bounce 1s infinite; }
+  .typing-dots span:nth-child(2) { animation-delay: 0.15s; } .typing-dots span:nth-child(3) { animation-delay: 0.3s; }
+  @keyframes bounce { 0%, 60%, 100% { transform: translateY(0); opacity: 0.5; } 30% { transform: translateY(-3px); opacity: 1; } }
+  .content { flex: 1; overflow-y: auto; padding: 24px; }
+  .chat-log { display: flex; flex-direction: column; gap: 14px; max-width: 720px; }
+  .msg { padding: 12px 16px; border-radius: 10px; font-size: 14px; line-height: 1.5; max-width: 85%; animation: slideUp 0.25s ease-out; }
+  @keyframes slideUp { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+  .msg-time { font-family: 'JetBrains Mono', monospace; font-size: 10px; color: var(--muted); margin-bottom: 4px; display: flex; align-items: center; gap: 4px; }
+  .msg.user { background: var(--panel-hover); align-self: flex-end; border: 1px solid var(--border); }
+  .msg.agent { background: transparent; border-left: 2px solid var(--amber); padding-left: 14px; }
+  .msg.agent.success { border-left-color: var(--green); }
+  .tick { color: var(--muted); font-size: 11px; }
+  .chat-input-bar { display: flex; gap: 8px; padding: 16px 24px; border-top: 1px solid var(--border); }
+  .chat-input-bar input { flex: 1; background: var(--panel); border: 1px solid var(--border); border-radius: 8px; padding: 12px 14px; color: var(--text); font-size: 14px; outline: none; transition: border-color 0.15s ease; }
+  .chat-input-bar input:focus { border-color: var(--amber); }
+  .mic-btn { background: var(--panel); border: 1px solid var(--border); border-radius: 8px; width: 42px; cursor: pointer; color: var(--muted); display: flex; align-items: center; justify-content: center; transition: color 0.15s ease, border-color 0.15s ease; }
+  .mic-btn.listening { color: var(--amber); border-color: var(--amber); animation: pulse 1s infinite; }
+  .chat-input-bar button.send-btn { background: linear-gradient(135deg, var(--amber), var(--amber-light)); color: #0A0A0F; border: none; border-radius: 8px; padding: 0 20px; font-weight: 600; cursor: pointer; transition: transform 0.12s ease; }
+  .chat-input-bar button.send-btn:active { transform: scale(0.93); }
+  .card { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px; margin-bottom: 10px; animation: slideUp 0.25s ease-out; transition: transform 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease; }
+  .card:hover { transform: translateY(-2px); border-color: var(--amber); box-shadow: 0 4px 20px rgba(255,149,0,0.08); }
+  .card-title { font-size: 14px; font-weight: 500; }
+  .card-sub { font-family: 'JetBrains Mono', monospace; font-size: 11px; color: var(--muted); margin-top: 4px; }
+  .empty-state { color: var(--muted); font-size: 13px; font-style: italic; }
+  .badge-done { color: var(--green); font-size: 11px; font-family: 'JetBrains Mono', monospace; }
+  .toast { position: fixed; bottom: 24px; right: 24px; background: var(--panel); border: 1px solid var(--green); color: var(--text); padding: 12px 18px; border-radius: 8px; font-size: 13px; z-index: 10; animation: slideUp 0.3s ease-out; display: flex; align-items: center; gap: 8px; }
+  @media (prefers-reduced-motion: reduce) {
+    body::before { display: none; }
+    .card, .nav-item, .msg, .pulse-dot, .typing-dots span, .mic-btn.listening { animation: none !important; transition: none !important; }
+    .card:hover, .nav-item:hover { transform: none; }
+  }
+</style>
+</head>
+<body>
+
+<div class="sidebar">
+  <div class="brand"><span class="pulse-dot" id="statusDot"></span> YOUR ASSISTANT</div>
+  <div class="streak" id="streakText"></div>
+  <div class="streak" id="creditsText">Credits: --</div>
+  <div style="height:16px"></div>
+  <div class="nav-item active" data-view="chat"><span>💬 Chat</span></div>
+  <div class="nav-item" data-view="calendar"><span>📅 Calendar</span><span class="nav-badge" id="badgeCalendar" style="display:none"></span></div>
+  <div class="nav-item" data-view="emails"><span>📧 Emails</span><span class="nav-badge" id="badgeEmails" style="display:none"></span></div>
+  <div class="nav-item" data-view="reminders"><span>⏰ Reminders</span><span class="nav-badge" id="badgeReminders" style="display:none"></span></div>
+  <div class="logout-btn" id="logoutBtn">↪ Logout</div>
+</div>
+
+<div class="main">
+  <div class="topbar listening" id="topbar">
+    <span id="statusText">STATUS: LISTENING</span>
+    <span class="typing-dots" id="typingDots"><span></span><span></span><span></span></span>
+  </div>
+  <div class="content" id="content"></div>
+  <div class="chat-input-bar" id="inputBar">
+    <input type="text" id="chatInput" placeholder="Reminder set karo...">
+    <div class="mic-btn" id="micBtn" title="Voice input">🎤</div>
+    <button class="send-btn" onclick="sendMessage()">Send</button>
+  </div>
+</div>
+
+<script>
+/* ---------- Auth check — sabse pehle chalta hai ---------- */
+const authToken = localStorage.getItem('assistant_token');
+if (!authToken) {
+  window.location.href = '/static/login.html';
+}
+
+document.getElementById('logoutBtn').addEventListener('click', () => {
+  localStorage.removeItem('assistant_token');
+  localStorage.removeItem('assistant_email');
+  window.location.href = '/static/login.html';
+});
+
+document.addEventListener('mousemove', (e) => {
+  document.documentElement.style.setProperty('--mx', e.clientX + 'px');
+  document.documentElement.style.setProperty('--my', e.clientY + 'px');
+});
+
+let currentView = 'chat';
+let chatHistory = [];
+
+function authHeaders() {
+  return { 'Authorization': 'Bearer ' + localStorage.getItem('assistant_token') };
+}
+
+/* ---------- Streak ---------- */
+function updateStreak() {
+  const today = new Date().toDateString();
+  const last = localStorage.getItem('assistant_last_used');
+  let streak = parseInt(localStorage.getItem('assistant_streak') || '0');
+  if (last !== today) {
+    const yesterday = new Date(Date.now() - 86400000).toDateString();
+    streak = (last === yesterday) ? streak + 1 : 1;
+    localStorage.setItem('assistant_streak', streak);
+    localStorage.setItem('assistant_last_used', today);
+  }
+  document.getElementById('streakText').textContent = streak > 1 ? `🔥 ${streak} din se active` : '';
+  return { isNewDay: last !== today };
+}
+
+/* ---------- Credits ---------- */
+function updateCreditsDisplay(credits) {
+  document.getElementById('creditsText').textContent = `⚡ ${credits} credits left`;
+}
+async function loadCredits() {
+  try {
+    const res = await fetch('/api/credits', { headers: authHeaders() });
+    if (res.status === 401) { window.location.href = '/static/login.html'; return; }
+    const data = await res.json();
+    updateCreditsDisplay(data.credits);
+  } catch (e) {}
+}
+
+/* ---------- Status indicator ---------- */
+function setStatus(state) {
+  const topbar = document.getElementById('topbar');
+  const dot = document.getElementById('statusDot');
+  const text = document.getElementById('statusText');
+  const dots = document.getElementById('typingDots');
+  topbar.className = 'topbar ' + state;
+  dots.classList.toggle('show', state === 'thinking');
+  const colors = { listening: 'var(--green)', thinking: 'var(--amber-light)', speaking: 'var(--blue)' };
+  dot.style.background = colors[state];
+  text.textContent = 'STATUS: ' + state.toUpperCase();
+}
+
+/* ---------- Nav ---------- */
+document.querySelectorAll('.nav-item').forEach(item => {
+  item.addEventListener('click', () => {
+    document.querySelectorAll('.nav-item').forEach(i => i.classList.remove('active'));
+    item.classList.add('active');
+    currentView = item.dataset.view;
+    document.getElementById('inputBar').style.display = currentView === 'chat' ? 'flex' : 'none';
+    renderView();
+  });
+});
+
+async function refreshBadges() {
+  try {
+    const [rRes, eRes] = await Promise.all([
+      fetch('/api/reminders', { headers: authHeaders() }),
+      fetch('/api/emails', { headers: authHeaders() })
+    ]);
+    const rData = await rRes.json();
+    const eData = await eRes.json();
+    const pending = rData.reminders.filter(r => !r.is_done).length;
+    const unread = eData.emails.length;
+    const rBadge = document.getElementById('badgeReminders');
+    const eBadge = document.getElementById('badgeEmails');
+    rBadge.style.display = pending ? 'inline-block' : 'none';
+    rBadge.textContent = pending;
+    eBadge.style.display = unread ? 'inline-block' : 'none';
+    eBadge.textContent = unread;
+  } catch (e) {}
+}
+
+async function renderView() {
+  const content = document.getElementById('content');
+  if (currentView === 'chat') { renderChat(); return; }
+  content.innerHTML = '<div class="empty-state">Loading...</div>';
+  const endpoint = { calendar: '/api/calendar', emails: '/api/emails', reminders: '/api/reminders' }[currentView];
+  const res = await fetch(endpoint, { headers: authHeaders() });
+  if (res.status === 401) { window.location.href = '/static/login.html'; return; }
+  const data = await res.json();
+
+  if (currentView === 'calendar') {
+    const events = data.events;
+    content.innerHTML = events.length ? events.map(e => `
+      <div class="card"><div class="card-title">${e.summary}</div><div class="card-sub">${e.start}</div></div>`).join('')
+      : '<div class="empty-state">Koi upcoming event nahi hai.</div>';
+  }
+  if (currentView === 'emails') {
+    const emails = data.emails;
+    content.innerHTML = emails.length ? emails.map(e => `
+      <div class="card"><div class="card-title">${e.subject}</div><div class="card-sub">${e.sender}</div>
+      <div class="card-sub" style="margin-top:6px; color:var(--text)">${e.snippet}</div></div>`).join('')
+      : '<div class="empty-state">Koi unread email nahi hai.</div>';
+  }
+  if (currentView === 'reminders') {
+    const reminders = data.reminders;
+    content.innerHTML = reminders.length ? reminders.map(r => `
+      <div class="card"><div class="card-title">${r.message}</div>
+      <div class="card-sub">${r.remind_time} ${r.is_done ? '<span class="badge-done">✓ SENT</span>' : ''}</div></div>`).join('')
+      : '<div class="empty-state">Koi reminder nahi hai.</div>';
+  }
+}
+
+function renderChat() {
+  const content = document.getElementById('content');
+  content.innerHTML = `<div class="chat-log" id="chatLog"></div>`;
+  const log = document.getElementById('chatLog');
+  chatHistory.forEach(m => {
+    const div = document.createElement('div');
+    div.className = 'msg ' + m.role + (m.success ? ' success' : '');
+    div.innerHTML = `<div class="msg-time">${m.time} ${m.role === 'user' ? '<span class="tick">✓✓</span>' : ''}</div>${m.text}`;
+    log.appendChild(div);
+  });
+  log.scrollTop = log.scrollHeight;
+}
+
+function typewriterAppend(el, fullText, done) {
+  let i = 0;
+  const interval = setInterval(() => {
+    el.textContent = fullText.slice(0, i);
+    i++;
+    if (i > fullText.length) { clearInterval(interval); if (done) done(); }
+  }, 12);
+}
+
+function showToast(text) {
+  const toast = document.createElement('div');
+  toast.className = 'toast';
+  toast.innerHTML = `✅ ${text}`;
+  document.body.appendChild(toast);
+  setTimeout(() => toast.remove(), 2500);
+}
+
+async function sendMessage(prefilledText) {
+  const input = document.getElementById('chatInput');
+  const text = prefilledText || input.value.trim();
+  if (!text) return;
+  const time = new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' });
+
+  chatHistory.push({ role: 'user', text, time });
+  renderChat();
+  input.value = '';
+  setStatus('thinking');
+
+  try {
+    const res = await fetch('/api/chat', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...authHeaders() },
+      body: JSON.stringify({ message: text })
+    });
+
+    if (res.status === 401) { window.location.href = '/static/login.html'; return; }
+
+    if (res.status === 429) {
+      const errData = await res.json();
+      chatHistory.push({ role: 'agent', text: '⚠️ ' + errData.detail, time });
+      renderChat();
+      setStatus('listening');
+      return;
+    }
+
+    const data = await res.json();
+    setStatus('speaking');
+    updateCreditsDisplay(data.credits_remaining);
+
+    const successKeywords = ['set kar', 'kar diya', 'created', 'schedule kar', 'ban gaya'];
+    const isSuccess = successKeywords.some(k => data.reply.toLowerCase().includes(k));
+
+    chatHistory.push({ role: 'agent', text: '', time, success: isSuccess });
+    renderChat();
+    const lastMsg = document.querySelector('#chatLog .msg.agent:last-child');
+    typewriterAppend(lastMsg, data.reply, () => {
+      chatHistory[chatHistory.length - 1].text = data.reply;
+      setStatus('listening');
+      if (isSuccess) { showToast('Done!'); refreshBadges(); }
+    });
+  } catch (e) {
+    setStatus('listening');
+  }
+}
+
+document.getElementById('chatInput').addEventListener('keypress', (e) => {
+  if (e.key === 'Enter') sendMessage();
+});
+
+const placeholders = ['Reminder set karo...', 'Kal ka schedule batao...', 'Email summary chahiye?', 'Meeting add karo...'];
+let phIndex = 0;
+setInterval(() => {
+  phIndex = (phIndex + 1) % placeholders.length;
+  document.getElementById('chatInput').placeholder = placeholders[phIndex];
+}, 4000);
+
+const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+const micBtn = document.getElementById('micBtn');
+if (SpeechRecognition) {
+  const recognition = new SpeechRecognition();
+  recognition.lang = 'hi-IN';
+  recognition.onstart = () => micBtn.classList.add('listening');
+  recognition.onend = () => micBtn.classList.remove('listening');
+  recognition.onresult = (e) => { document.getElementById('chatInput').value = e.results[0][0].transcript; };
+  micBtn.addEventListener('click', () => recognition.start());
+} else {
+  micBtn.style.display = 'none';
+}
+
+/* ---------- Init ---------- */
+const { isNewDay } = updateStreak();
+renderView();
+refreshBadges();
+loadCredits();
+
+if (isNewDay) {
+  setTimeout(() => {
+    chatHistory.push({ role: 'agent', text: 'Good morning! Aaj ka schedule check karu?', time: new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }) });
+    if (currentView === 'chat') renderChat();
+  }, 800);
+}
+</script>
+</body>
+</html>
